@@ -184,11 +184,62 @@ def generate_html(data):
     <!-- TODAY OVERVIEW SECTION (Prvo što vidiš na vrhu) -->
     <section class="bg-gradient-to-br from-slate-900 to-[var(--card-bg)] p-4 sm:p-5 rounded-2xl border-2 border-purple-500/30 shadow-lg shadow-purple-900/10 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30 tracking-wide uppercase" id="todayBadge">
             DANAŠNJI UNOS
           </span>
-          <span class="text-lg sm:text-xl font-black text-white" id="todayDateText">-</span>
+
+          <!-- Mini Dropdown Calendar Date Picker -->
+          <div class="relative inline-flex items-center gap-1" id="topCalendarContainer">
+            <button type="button" onclick="stepTopDay(-1)" id="prevDayBtn" title="Prethodni zabilježeni dan" class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 transition disabled:opacity-30 disabled:pointer-events-none">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+            </button>
+
+            <button type="button" onclick="toggleMiniCalendar(event)" id="calendarTriggerBtn" class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-purple-500/35 hover:border-purple-400/70 transition cursor-pointer group">
+              <svg class="w-4 h-4 text-purple-400 group-hover:text-purple-300 transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+              <span class="text-base sm:text-lg font-black text-white tracking-tight" id="todayDateText">-</span>
+              <svg id="calendarChevron" class="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-transform duration-150 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+
+            <button type="button" onclick="stepTopDay(1)" id="nextDayBtn" title="Sljedeći zabilježeni dan" class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 transition disabled:opacity-30 disabled:pointer-events-none">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+
+            <button type="button" onclick="jumpToLatestDay(event)" id="backToTodayBtn" class="hidden text-[11px] font-semibold px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition">
+              Danas ↺
+            </button>
+
+            <!-- Dropdown Mini Calendar Popover -->
+            <div id="miniCalendarDropdown" class="hidden absolute left-0 top-full mt-2 z-50 w-64 sm:w-72 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl shadow-2xl shadow-black/70 p-3.5 select-none">
+              <div class="flex items-center justify-between mb-3">
+                <button type="button" onclick="changeCalMonth(-1, event)" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition" title="Prethodni mjesec">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <span class="text-xs font-bold text-white uppercase tracking-wider" id="calMonthLabel">-</span>
+                <button type="button" onclick="changeCalMonth(1, event)" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition" title="Sljedeći mjesec">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-500 mb-1.5">
+                <div>Po</div><div>Ut</div><div>Sr</div><div>Če</div><div>Pe</div><div>Su</div><div>Ne</div>
+              </div>
+
+              <div class="grid grid-cols-7 gap-1" id="calDaysGrid">
+                <!-- Popunjeno kroz JS -->
+              </div>
+
+              <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px]">
+                <span class="flex items-center gap-1.5 text-slate-400">
+                  <span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span> Ima unosa
+                </span>
+                <button type="button" onclick="jumpToLatestDay(event)" class="text-sky-400 hover:text-sky-300 font-semibold px-2 py-0.5 rounded hover:bg-slate-800 transition" id="calTodayFooterBtn">
+                  Danas
+                </button>
+              </div>
+            </div>
+          </div>
+
           <span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full font-mono font-medium" id="todayMealsCountBadge">0 stavki</span>
         </div>
         
@@ -468,28 +519,131 @@ def generate_html(data):
     let currentFilter = 'all';
     let filteredDaily = [...reportData.daily];
     let selectedDate = null;
+    let topSelectedDate = null;
+    let calViewYear = null;
+    let calViewMonth = null;
+    const HR_MONTHS = [
+      "Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj",
+      "Srpanj", "Kolovoz", "Rujan", "Listopad", "Studeni", "Prosinac"
+    ];
 
-    function renderTodaySection() {{
+    function parseHrDate(str) {{
+      if (!str) return null;
+      const parts = String(str).split(".").map(s => parseInt(s, 10)).filter(n => !isNaN(n));
+      if (parts.length < 3) return null;
+      return new Date(parts[2], parts[1] - 1, parts[0]);
+    }}
+
+    function getDateKey(dt) {{
+      if (!dt) return "";
+      return dt.getFullYear() + "-" + dt.getMonth() + "-" + dt.getDate();
+    }}
+
+    function formatHrDate(y, m, d) {{
+      return d + "." + (m + 1) + "." + y + ".";
+    }}
+
+    function buildDailyMap() {{
+      const map = {{}};
+      reportData.daily.forEach((d, idx) => {{
+        const dt = parseHrDate(d.date);
+        if (dt) map[getDateKey(dt)] = {{ item: d, index: idx }};
+      }});
+      return map;
+    }}
+
+    function getDefaultTopDate() {{
       const now = new Date();
-      const todayStr = now.getDate() + "." + (now.getMonth() + 1) + "." + now.getFullYear() + ".";
-      
-      let dayObj = reportData.daily.find(d => d.date === todayStr);
-      let isToday = true;
-      if (!dayObj && reportData.daily.length > 0) {{
-        dayObj = reportData.daily[reportData.daily.length - 1];
-        isToday = false;
+      const todayKey = getDateKey(now);
+      const dailyMap = buildDailyMap();
+      if (dailyMap[todayKey]) return dailyMap[todayKey].item.date;
+      if (reportData.daily.length > 0) return reportData.daily[reportData.daily.length - 1].date;
+      return formatHrDate(now.getFullYear(), now.getMonth(), now.getDate());
+    }}
+
+    function renderTodaySection(requestedDate) {{
+      const now = new Date();
+      const todayKey = getDateKey(now);
+      const dailyMap = buildDailyMap();
+      const defaultDate = getDefaultTopDate();
+
+      let targetDate = requestedDate || topSelectedDate || defaultDate;
+      if (!targetDate) return;
+      topSelectedDate = targetDate;
+
+      const targetDt = parseHrDate(targetDate);
+      const targetKey = getDateKey(targetDt);
+      const matched = dailyMap[targetKey];
+      const dayObj = matched ? matched.item : {{
+        date: targetDate,
+        p: 0,
+        c: 0,
+        f: 0,
+        kcal: 0,
+        active: 0,
+        net: 0
+      }};
+
+      if (targetDt) {{
+        calViewYear = targetDt.getFullYear();
+        calViewMonth = targetDt.getMonth();
       }}
-      
-      if (!dayObj) return;
-      
-      const targetDate = dayObj.date;
-      const meals = reportData.meals_by_date[targetDate] || [];
-      
+
+      const lookupDate = matched ? matched.item.date : targetDate;
+      const meals = reportData.meals_by_date[lookupDate] || [];
+
+      const latestDate = reportData.daily.length > 0 ? reportData.daily[reportData.daily.length - 1].date : null;
+      const isToday = targetKey === todayKey;
+      const isDefault = lookupDate === defaultDate;
+
       const badgeEl = document.getElementById("todayBadge");
-      if (badgeEl) badgeEl.innerText = isToday ? "DANAŠNJI UNOS" : "ZADNJI UNOS";
-      
+      if (badgeEl) {{
+        if (isToday) {{
+          badgeEl.innerText = "DANAŠNJI UNOS";
+          badgeEl.className = "inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30 tracking-wide uppercase";
+        }} else if (lookupDate === latestDate && !dailyMap[todayKey]) {{
+          badgeEl.innerText = "ZADNJI UNOS";
+          badgeEl.className = "inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30 tracking-wide uppercase";
+        }} else {{
+          badgeEl.innerText = "ODABRANI DAN";
+          badgeEl.className = "inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 tracking-wide uppercase";
+        }}
+      }}
+
+      const backBtn = document.getElementById("backToTodayBtn");
+      if (backBtn) {{
+        if (isDefault) {{
+          backBtn.classList.add("hidden");
+        }} else {{
+          backBtn.classList.remove("hidden");
+          backBtn.innerText = dailyMap[todayKey] ? "Danas ↺" : "Zadnji ↺";
+        }}
+      }}
+
+      const footerTodayBtn = document.getElementById("calTodayFooterBtn");
+      if (footerTodayBtn) {{
+        footerTodayBtn.innerText = dailyMap[todayKey] ? "Danas" : "Zadnji unos";
+      }}
+
+      // Enable / disable prev & next logged day buttons
+      const prevBtn = document.getElementById("prevDayBtn");
+      const nextBtn = document.getElementById("nextDayBtn");
+      if (targetDt && reportData.daily.length > 0) {{
+        const targetTime = targetDt.getTime();
+        const hasPrev = reportData.daily.some(d => {{
+          const dt = parseHrDate(d.date);
+          return dt && dt.getTime() < targetTime;
+        }});
+        const hasNext = reportData.daily.some(d => {{
+          const dt = parseHrDate(d.date);
+          return dt && dt.getTime() > targetTime;
+        }});
+        if (prevBtn) prevBtn.disabled = !hasPrev;
+        if (nextBtn) nextBtn.disabled = !hasNext;
+      }}
+
       const dateEl = document.getElementById("todayDateText");
-      if (dateEl) dateEl.innerText = targetDate;
+      if (dateEl) dateEl.innerText = lookupDate;
       
       const countEl = document.getElementById("todayMealsCountBadge");
       if (countEl) countEl.innerText = meals.length + " stavki";
@@ -500,22 +654,22 @@ def generate_html(data):
       const kcalP = dayObj.p * 4;
       const kcalC = dayObj.c * 4;
       const kcalF = dayObj.f * 9;
-      const totalKcal = kcalP + kcalC + kcalF || 1;
+      const totalKcal = kcalP + kcalC + kcalF;
       
       const pEl = document.getElementById("todayProtein");
       if (pEl) pEl.innerText = dayObj.p + " g";
       const pPctEl = document.getElementById("todayProteinPct");
-      if (pPctEl) pPctEl.innerText = Math.round((kcalP / totalKcal) * 100) + "% kalorija";
+      if (pPctEl) pPctEl.innerText = (totalKcal > 0 ? Math.round((kcalP / totalKcal) * 100) : 0) + "% kalorija";
       
       const cEl = document.getElementById("todayCarbs");
       if (cEl) cEl.innerText = dayObj.c + " g";
       const cPctEl = document.getElementById("todayCarbsPct");
-      if (cPctEl) cPctEl.innerText = Math.round((kcalC / totalKcal) * 100) + "% kalorija";
+      if (cPctEl) cPctEl.innerText = (totalKcal > 0 ? Math.round((kcalC / totalKcal) * 100) : 0) + "% kalorija";
       
       const fEl = document.getElementById("todayFats");
       if (fEl) fEl.innerText = dayObj.f + " g";
       const fPctEl = document.getElementById("todayFatsPct");
-      if (fPctEl) fPctEl.innerText = Math.round((kcalF / totalKcal) * 100) + "% kalorija";
+      if (fPctEl) fPctEl.innerText = (totalKcal > 0 ? Math.round((kcalF / totalKcal) * 100) : 0) + "% kalorija";
       
       const netEl = document.getElementById("todayNet");
       const netSubEl = document.getElementById("todayNetSubtitle");
@@ -524,13 +678,13 @@ def generate_html(data):
         if (netSubEl) netSubEl.innerText = "Aktivne: -" + dayObj.active + " kcal";
       }} else {{
         if (netEl) netEl.innerText = dayObj.kcal.toLocaleString("hr-HR") + " kcal";
-        if (netSubEl) netSubEl.innerText = "Bez unosa potrošnje";
+        if (netSubEl) netSubEl.innerText = dayObj.kcal > 0 ? "Bez unosa potrošnje" : "Nema unosa za ovaj dan";
       }}
       
       const grid = document.getElementById("todayMealsGrid");
       if (grid) {{
         if (meals.length === 0) {{
-          grid.innerHTML = '<div class="col-span-full text-xs text-[var(--text-muted)] py-3 text-center">Nema unesenih pojedinačnih stavki.</div>';
+          grid.innerHTML = '<div class="col-span-full text-xs text-[var(--text-muted)] py-3 text-center">Nema unesenih pojedinačnih stavki za ovaj datum.</div>';
         }} else {{
           grid.innerHTML = meals.map(m => `
             <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700/60 flex items-center justify-between gap-2 hover:border-slate-500 transition">
@@ -546,7 +700,162 @@ def generate_html(data):
           `).join("");
         }}
       }}
+
+      const dropdown = document.getElementById("miniCalendarDropdown");
+      if (dropdown && !dropdown.classList.contains("hidden")) {{
+        renderMiniCalendar();
+      }}
     }}
+
+    function stepTopDay(dir) {{
+      const curDt = parseHrDate(topSelectedDate);
+      if (!curDt || reportData.daily.length === 0) return;
+      const curTime = curDt.getTime();
+      const sorted = reportData.daily
+        .map(d => ({{ date: d.date, time: (parseHrDate(d.date) || new Date(0)).getTime() }}))
+        .sort((a, b) => a.time - b.time);
+
+      if (dir < 0) {{
+        let prev = null;
+        for (let i = 0; i < sorted.length; i++) {{
+          if (sorted[i].time < curTime) prev = sorted[i].date;
+        }}
+        if (prev) renderTodaySection(prev);
+      }} else {{
+        for (let i = 0; i < sorted.length; i++) {{
+          if (sorted[i].time > curTime) {{
+            renderTodaySection(sorted[i].date);
+            return;
+          }}
+        }}
+      }}
+    }}
+
+    function renderMiniCalendar() {{
+      const labelEl = document.getElementById("calMonthLabel");
+      const gridEl = document.getElementById("calDaysGrid");
+      if (!labelEl || !gridEl) return;
+
+      if (calViewYear === null || calViewMonth === null) {{
+        const refDt = parseHrDate(topSelectedDate) || new Date();
+        calViewYear = refDt.getFullYear();
+        calViewMonth = refDt.getMonth();
+      }}
+
+      labelEl.innerText = HR_MONTHS[calViewMonth] + " " + calViewYear;
+
+      const firstWeekday = (new Date(calViewYear, calViewMonth, 1).getDay() + 6) % 7;
+      const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+      const dailyMap = buildDailyMap();
+      const todayKey = getDateKey(new Date());
+      const selectedKey = getDateKey(parseHrDate(topSelectedDate));
+
+      let html = "";
+      for (let e = 0; e < firstWeekday; e++) {{
+        html += '<div></div>';
+      }}
+
+      for (let day = 1; day <= daysInMonth; day++) {{
+        const dt = new Date(calViewYear, calViewMonth, day);
+        const key = getDateKey(dt);
+        const entry = dailyMap[key];
+        const hasData = Boolean(entry);
+        const isSelected = key === selectedKey;
+        const isToday = key === todayKey;
+        const dateStr = entry ? entry.item.date : formatHrDate(calViewYear, calViewMonth, day);
+        const titleAttr = hasData ? (Math.round(entry.item.kcal) + " kcal") : "Nema unosa";
+
+        let cls = "relative h-8 w-full rounded-lg text-xs flex flex-col items-center justify-center transition cursor-pointer ";
+        if (isSelected) {{
+          cls += "bg-purple-600 text-white font-bold shadow-sm shadow-purple-500/40";
+        }} else if (hasData) {{
+          cls += "text-slate-100 hover:bg-slate-800 font-semibold";
+        }} else {{
+          cls += "text-slate-600 hover:bg-slate-800/50 hover:text-slate-400";
+        }}
+        if (isToday && !isSelected) {{
+          cls += " ring-1 ring-sky-400/70";
+        }}
+
+        const dotHtml = hasData
+          ? ('<span class="w-1 h-1 rounded-full mt-0.5 ' + (isSelected ? 'bg-white' : 'bg-purple-400') + '"></span>')
+          : '<span class="w-1 h-1 mt-0.5"></span>';
+
+        html += '<button type="button" title="' + titleAttr + '" data-date="' + dateStr + '" onclick="selectTopDate(this.dataset.date, event)" class="' + cls + '"><span>' + day + '</span>' + dotHtml + '</button>';
+      }}
+
+      gridEl.innerHTML = html;
+    }}
+
+    function toggleMiniCalendar(event) {{
+      if (event) event.stopPropagation();
+      const dropdown = document.getElementById("miniCalendarDropdown");
+      const chevron = document.getElementById("calendarChevron");
+      if (!dropdown) return;
+
+      const isHidden = dropdown.classList.contains("hidden");
+      if (isHidden) {{
+        const curDt = parseHrDate(topSelectedDate) || new Date();
+        calViewYear = curDt.getFullYear();
+        calViewMonth = curDt.getMonth();
+        renderMiniCalendar();
+        dropdown.style.left = "0px";
+        dropdown.classList.remove("hidden");
+        if (chevron) chevron.classList.add("rotate-180");
+
+        // Keep popover within viewport horizontally on narrow mobile screens
+        const rect = dropdown.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 12) {{
+          const shift = rect.right - (window.innerWidth - 12);
+          dropdown.style.left = Math.max(-rect.left + 12, -shift) + "px";
+        }}
+      }} else {{
+        closeMiniCalendar();
+      }}
+    }}
+
+    function closeMiniCalendar() {{
+      const dropdown = document.getElementById("miniCalendarDropdown");
+      const chevron = document.getElementById("calendarChevron");
+      if (dropdown) dropdown.classList.add("hidden");
+      if (chevron) chevron.classList.remove("rotate-180");
+    }}
+
+    function changeCalMonth(delta, event) {{
+      if (event) event.stopPropagation();
+      calViewMonth += delta;
+      if (calViewMonth < 0) {{
+        calViewMonth = 11;
+        calViewYear -= 1;
+      }} else if (calViewMonth > 11) {{
+        calViewMonth = 0;
+        calViewYear += 1;
+      }}
+      renderMiniCalendar();
+    }}
+
+    function selectTopDate(dateStr, event) {{
+      if (event) event.stopPropagation();
+      renderTodaySection(dateStr);
+      closeMiniCalendar();
+    }}
+
+    function jumpToLatestDay(event) {{
+      if (event) event.stopPropagation();
+      renderTodaySection(getDefaultTopDate());
+      closeMiniCalendar();
+    }}
+
+    document.addEventListener("click", (e) => {{
+      const container = document.getElementById("topCalendarContainer");
+      if (container && !container.contains(e.target)) {{
+        closeMiniCalendar();
+      }}
+    }});
+
+    document.addEventListener("keydown", (e) => {{
+      if (e.key === "Escape") closeMiniCalendar();
+    }});
 
     function init() {{
       renderTodaySection();
@@ -1131,6 +1440,7 @@ def generate_html(data):
         }};
         
         document.getElementById("syncTime").innerText = timeStr;
+        renderTodaySection(topSelectedDate);
         applyFilter(currentFilter);
         renderWeeklyChart();
         renderTopFoods();
