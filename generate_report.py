@@ -375,8 +375,9 @@ def generate_html(data):
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-400 border border-dashed border-rose-400"></span> Prosjek</span>
           </div>
         </div>
-        <div class="w-full h-64 sm:h-72 relative">
-          <canvas id="timelineChart" class="w-full h-full"></canvas>
+        <div class="w-full h-64 sm:h-72 relative" id="timelineChartWrap">
+          <canvas id="timelineChart" class="w-full h-full cursor-crosshair touch-pan-y"></canvas>
+          <div id="timelineTooltip" class="hidden pointer-events-none absolute z-30 bg-slate-900/95 backdrop-blur-md border border-purple-500/50 rounded-xl px-3 py-2 shadow-2xl shadow-black/70 text-xs whitespace-nowrap"></div>
         </div>
       </div>
 
@@ -415,8 +416,9 @@ def generate_html(data):
           <h2 class="text-base font-bold">Tjedni Prosjeci (Iz taba 'Total')</h2>
           <p class="text-xs text-[var(--text-muted)]">Prosječan dnevni unos po tjednima</p>
         </div>
-        <div class="w-full h-64 relative">
-          <canvas id="weeklyChart" class="w-full h-full"></canvas>
+        <div class="w-full h-64 relative" id="weeklyChartWrap">
+          <canvas id="weeklyChart" class="w-full h-full cursor-pointer touch-pan-y"></canvas>
+          <div id="weeklyTooltip" class="hidden pointer-events-none absolute z-30 bg-slate-900/95 backdrop-blur-md border border-sky-500/50 rounded-xl px-3 py-2 shadow-2xl shadow-black/70 text-xs whitespace-nowrap"></div>
         </div>
       </div>
 
@@ -859,6 +861,7 @@ def generate_html(data):
 
     function init() {{
       renderTodaySection();
+      bindChartInteractions();
       applyFilter('all');
       renderWeeklyChart();
       renderTopFoods();
@@ -882,6 +885,8 @@ def generate_html(data):
 
     function applyFilter(filter) {{
       currentFilter = filter;
+      timelineHoverIdx = -1;
+      hideTimelineTooltip();
       if (filter === 'all') {{
         filteredDaily = [...reportData.daily];
       }} else {{
@@ -945,6 +950,217 @@ def generate_html(data):
       document.getElementById('donutFatVal').innerText = avgF + 'g (' + Math.round((kcalF / totalMacroKcal) * 100) + '%)';
     }}
 
+    let timelineMeta = null;
+    let timelineHoverIdx = -1;
+    let weeklyBars = [];
+    let weeklyHoverIdx = -1;
+    let chartsBound = false;
+
+    function hideTimelineTooltip() {{
+      const tip = document.getElementById('timelineTooltip');
+      if (tip) tip.classList.add('hidden');
+    }}
+
+    function hideWeeklyTooltip() {{
+      const tip = document.getElementById('weeklyTooltip');
+      if (tip) tip.classList.add('hidden');
+    }}
+
+    function showTimelineTooltip(idx) {{
+      const tip = document.getElementById('timelineTooltip');
+      if (!tip || !timelineMeta || idx < 0 || idx >= timelineMeta.points.length) {{
+        hideTimelineTooltip();
+        return;
+      }}
+      const pt = timelineMeta.points[idx];
+      const d = pt.d;
+      const diff = Math.round(d.kcal - timelineMeta.avg);
+      const diffSign = diff >= 0 ? '+' : '';
+      const diffColor = diff >= 0 ? 'text-rose-400' : 'text-emerald-400';
+
+      let extraHtml = '';
+      if (d.active > 0) {{
+        extraHtml = '<div class="text-[10px] text-slate-400 mt-1 pt-1 border-t border-slate-800 font-mono">Aktivne: <span class="text-emerald-400">-' + Math.round(d.active) + '</span> &bull; Neto: <span class="text-indigo-300">' + Math.round(d.net).toLocaleString('hr-HR') + '</span></div>';
+      }}
+
+      tip.innerHTML =
+        '<div class="flex items-center justify-between gap-3 mb-0.5">' +
+          '<span class="font-bold text-slate-100">' + d.date + '</span>' +
+          '<span class="text-[10px] font-mono ' + diffColor + '">' + diffSign + diff + ' vs prosj.</span>' +
+        '</div>' +
+        '<div class="text-sm font-black font-mono text-purple-400">' + Math.round(d.kcal).toLocaleString('hr-HR') + ' kcal</div>' +
+        '<div class="text-[10px] text-slate-300 font-mono mt-0.5">' +
+          '<span class="text-rose-400">P:' + d.p + 'g</span> &bull; ' +
+          '<span class="text-sky-400">UH:' + d.c + 'g</span> &bull; ' +
+          '<span class="text-amber-400">M:' + d.f + 'g</span>' +
+        '</div>' +
+        extraHtml;
+
+      tip.classList.remove('hidden');
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+
+      let left = pt.x - tipW / 2;
+      if (left < 4) left = 4;
+      if (left + tipW > timelineMeta.w - 4) left = timelineMeta.w - tipW - 4;
+
+      let top = pt.y - tipH - 14;
+      if (top < 4) top = pt.y + 14;
+      if (top + tipH > timelineMeta.h - 4) top = Math.max(4, timelineMeta.h - tipH - 4);
+
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    }}
+
+    function showWeeklyTooltip(idx) {{
+      const tip = document.getElementById('weeklyTooltip');
+      if (!tip || idx < 0 || idx >= weeklyBars.length) {{
+        hideWeeklyTooltip();
+        return;
+      }}
+      const b = weeklyBars[idx];
+      const wk = b.wk;
+      tip.innerHTML =
+        '<div class="font-bold text-slate-100 mb-0.5">Tjedan: ' + wk.week + '</div>' +
+        '<div class="text-sm font-black font-mono text-sky-400">' + Math.round(wk.kcal).toLocaleString('hr-HR') + ' kcal/dan</div>' +
+        '<div class="text-[10px] text-slate-300 font-mono mt-0.5">' +
+          '<span class="text-rose-400">P:' + Math.round(wk.p) + 'g</span> &bull; ' +
+          '<span class="text-sky-400">UH:' + Math.round(wk.c) + 'g</span> &bull; ' +
+          '<span class="text-amber-400">M:' + Math.round(wk.f) + 'g</span>' +
+        '</div>';
+
+      tip.classList.remove('hidden');
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+      let left = b.cx - tipW / 2;
+      if (left < 4) left = 4;
+      if (left + tipW > b.chartCanvasW - 4) left = b.chartCanvasW - tipW - 4;
+
+      let top = b.y - tipH - 12;
+      if (top < 4) top = b.y + 12;
+      if (top + tipH > b.chartCanvasH - 4) top = Math.max(4, b.chartCanvasH - tipH - 4);
+
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    }}
+
+    function handleTimelinePointer(clientX) {{
+      const canvas = document.getElementById('timelineChart');
+      if (!canvas || !timelineMeta || timelineMeta.points.length === 0) return;
+      const rect = canvas.getBoundingClientRect();
+      const relX = clientX - rect.left;
+
+      let closestIdx = -1;
+      let minDist = Infinity;
+      for (let i = 0; i < timelineMeta.points.length; i++) {{
+        const dist = Math.abs(timelineMeta.points[i].x - relX);
+        if (dist < minDist) {{
+          minDist = dist;
+          closestIdx = i;
+        }}
+      }}
+
+      if (closestIdx !== -1) {{
+        const changed = timelineHoverIdx !== closestIdx;
+        timelineHoverIdx = closestIdx;
+        if (changed) renderTimelineChart();
+        showTimelineTooltip(closestIdx);
+      }}
+    }}
+
+    function handleWeeklyPointer(clientX) {{
+      const canvas = document.getElementById('weeklyChart');
+      if (!canvas || weeklyBars.length === 0) return;
+      const rect = canvas.getBoundingClientRect();
+      const relX = clientX - rect.left;
+
+      let closestIdx = -1;
+      let minDist = Infinity;
+      for (let i = 0; i < weeklyBars.length; i++) {{
+        const dist = Math.abs(weeklyBars[i].cx - relX);
+        if (dist < minDist) {{
+          minDist = dist;
+          closestIdx = i;
+        }}
+      }}
+
+      if (closestIdx !== -1) {{
+        const changed = weeklyHoverIdx !== closestIdx;
+        weeklyHoverIdx = closestIdx;
+        if (changed) renderWeeklyChart();
+        showWeeklyTooltip(closestIdx);
+      }}
+    }}
+
+    function bindChartInteractions() {{
+      if (chartsBound) return;
+      chartsBound = true;
+
+      const tCanvas = document.getElementById('timelineChart');
+      if (tCanvas) {{
+        tCanvas.addEventListener('mousemove', (e) => {{
+          handleTimelinePointer(e.clientX);
+        }});
+        tCanvas.addEventListener('mouseleave', () => {{
+          if (timelineHoverIdx !== -1) {{
+            timelineHoverIdx = -1;
+            renderTimelineChart();
+          }}
+          hideTimelineTooltip();
+        }});
+        tCanvas.addEventListener('touchstart', (e) => {{
+          if (e.touches && e.touches.length > 0) {{
+            handleTimelinePointer(e.touches[0].clientX);
+          }}
+        }}, {{ passive: true }});
+        tCanvas.addEventListener('touchmove', (e) => {{
+          if (e.touches && e.touches.length > 0) {{
+            handleTimelinePointer(e.touches[0].clientX);
+          }}
+        }}, {{ passive: true }});
+      }}
+
+      const wCanvas = document.getElementById('weeklyChart');
+      if (wCanvas) {{
+        wCanvas.addEventListener('mousemove', (e) => {{
+          handleWeeklyPointer(e.clientX);
+        }});
+        wCanvas.addEventListener('mouseleave', () => {{
+          if (weeklyHoverIdx !== -1) {{
+            weeklyHoverIdx = -1;
+            renderWeeklyChart();
+          }}
+          hideWeeklyTooltip();
+        }});
+        wCanvas.addEventListener('touchstart', (e) => {{
+          if (e.touches && e.touches.length > 0) {{
+            handleWeeklyPointer(e.touches[0].clientX);
+          }}
+        }}, {{ passive: true }});
+        wCanvas.addEventListener('touchmove', (e) => {{
+          if (e.touches && e.touches.length > 0) {{
+            handleWeeklyPointer(e.touches[0].clientX);
+          }}
+        }}, {{ passive: true }});
+      }}
+
+      // Dismiss mobile tap tooltips when tapping outside the charts
+      document.addEventListener('touchstart', (e) => {{
+        const tWrap = document.getElementById('timelineChartWrap');
+        if (tWrap && !tWrap.contains(e.target) && timelineHoverIdx !== -1) {{
+          timelineHoverIdx = -1;
+          hideTimelineTooltip();
+          renderTimelineChart();
+        }}
+        const wWrap = document.getElementById('weeklyChartWrap');
+        if (wWrap && !wWrap.contains(e.target) && weeklyHoverIdx !== -1) {{
+          weeklyHoverIdx = -1;
+          hideWeeklyTooltip();
+          renderWeeklyChart();
+        }}
+      }}, {{ passive: true }});
+    }}
+
     // Canvas Timeline Chart
     function renderTimelineChart() {{
       const canvas = document.getElementById('timelineChart');
@@ -960,7 +1176,10 @@ def generate_html(data):
       const h = rect.height;
       ctx.clearRect(0, 0, w, h);
 
-      if (filteredDaily.length === 0) return;
+      if (filteredDaily.length === 0) {{
+        timelineMeta = null;
+        return;
+      }}
 
       const padL = 45, padR = 15, padT = 20, padB = 30;
       const chartW = w - padL - padR;
@@ -1004,16 +1223,21 @@ def generate_html(data):
       ctx.stroke();
       ctx.setLineDash([]);
 
+      const points = filteredDaily.map((d, i) => ({{
+        x: getX(i),
+        y: getY(d.kcal),
+        d: d
+      }}));
+      timelineMeta = {{ points, w, h, padL, padR, padT, padB, avg }};
+
       // Fill Area Under Line
       ctx.beginPath();
-      filteredDaily.forEach((d, i) => {{
-        const x = getX(i);
-        const y = getY(d.kcal);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      points.forEach((pt, i) => {{
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
       }});
-      ctx.lineTo(getX(filteredDaily.length - 1), getY(minKcal));
-      ctx.lineTo(getX(0), getY(minKcal));
+      ctx.lineTo(points[points.length - 1].x, getY(minKcal));
+      ctx.lineTo(points[0].x, getY(minKcal));
       ctx.closePath();
       const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
       grad.addColorStop(0, 'rgba(168, 85, 247, 0.35)');
@@ -1025,28 +1249,54 @@ def generate_html(data):
       ctx.beginPath();
       ctx.strokeStyle = '#a855f7';
       ctx.lineWidth = 2.5;
-      filteredDaily.forEach((d, i) => {{
-        const x = getX(i);
-        const y = getY(d.kcal);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      points.forEach((pt, i) => {{
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
       }});
       ctx.stroke();
 
       // Draw Points if <= 35 days
-      if (filteredDaily.length <= 35) {{
-        filteredDaily.forEach((d, i) => {{
-          const x = getX(i);
-          const y = getY(d.kcal);
+      if (points.length <= 35) {{
+        points.forEach((pt) => {{
           ctx.fillStyle = '#a855f7';
           ctx.beginPath();
-          ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#f8fafc';
           ctx.beginPath();
-          ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, 1.5, 0, Math.PI * 2);
           ctx.fill();
         }});
+      }}
+
+      // Draw active hover crosshair + glowing point
+      if (timelineHoverIdx >= 0 && timelineHoverIdx < points.length) {{
+        const activePt = points[timelineHoverIdx];
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.6)';
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(activePt.x, padT);
+        ctx.lineTo(activePt.x, h - padB);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
+        ctx.beginPath();
+        ctx.arc(activePt.x, activePt.y, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.arc(activePt.x, activePt.y, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(activePt.x, activePt.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }}
 
       // X-axis labels
@@ -1141,7 +1391,10 @@ def generate_html(data):
       ctx.clearRect(0, 0, w, h);
 
       const weeks = reportData.weekly;
-      if (!weeks || weeks.length === 0) return;
+      if (!weeks || weeks.length === 0) {{
+        weeklyBars = [];
+        return;
+      }}
 
       const padL = 40, padR = 10, padT = 20, padB = 30;
       const chartW = w - padL - padR;
@@ -1150,28 +1403,43 @@ def generate_html(data):
       const maxKcal = Math.max(...weeks.map(w => w.kcal), 4000);
       const barW = Math.max(12, (chartW / weeks.length) * 0.55);
 
+      weeklyBars = [];
       weeks.forEach((wk, i) => {{
         const x = padL + (i + 0.5) * (chartW / weeks.length) - barW / 2;
         const barH = (wk.kcal / maxKcal) * chartH;
         const y = padT + chartH - barH;
+        const isHovered = i === weeklyHoverIdx;
+
+        weeklyBars.push({{ x, y, barW, barH, cx: x + barW / 2, wk, chartCanvasW: w, chartCanvasH: h }});
 
         // Bar
         const grad = ctx.createLinearGradient(0, y, 0, y + barH);
-        grad.addColorStop(0, '#38bdf8');
-        grad.addColorStop(1, '#0284c7');
+        if (isHovered) {{
+          grad.addColorStop(0, '#7dd3fc');
+          grad.addColorStop(1, '#38bdf8');
+        }} else {{
+          grad.addColorStop(0, '#38bdf8');
+          grad.addColorStop(1, '#0284c7');
+        }}
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.roundRect ? ctx.roundRect(x, y, barW, barH, [4, 4, 0, 0]) : ctx.rect(x, y, barW, barH);
         ctx.fill();
 
+        if (isHovered) {{
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }}
+
         // Value text
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = '9px monospace';
+        ctx.fillStyle = isHovered ? '#ffffff' : '#f8fafc';
+        ctx.font = isHovered ? 'bold 10px monospace' : '9px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(Math.round(wk.kcal), x + barW / 2, y - 5);
 
         // Date label
-        ctx.fillStyle = '#64748b';
+        ctx.fillStyle = isHovered ? '#e2e8f0' : '#64748b';
         const parts = wk.week.split('.');
         ctx.fillText(parts[0] + '.' + parts[1], x + barW / 2, h - 10);
       }});
